@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>High-Five Rhythm: Mobile Edition</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <style>
+        :root {
+            --bg: #1a1a2e;
+            --primary: #ffd84d;
+            --perfect: #00ff88;
+            --good: #00d1ff;
+            --miss: #ff4757;
+            --skin: #ffdbac;
+            --skin-dark: #e8be8e;
+            --line: #5d4037;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: white;
+            font-family: 'Arial Rounded MT Bold', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            touch-action: manipulation; /* Cegah zoom pas tap cepet */
+        }
+
+        .screen { display: none; flex-direction: column; align-items: center; width: 100%; max-width: 500px; padding: 20px; box-sizing: border-box; }
+        .active { display: flex; }
+
+        /* Game Container */
+        #game-container {
+            position: relative;
+            width: 100%;
+            padding: 20px;
+            background: #16213e;
+            border-radius: 40px;
+            box-shadow: 0 15px 0 #0f172a;
+            border: 4px solid #0f3460;
+            text-align: center;
+        }
+
+        #stage {
+            position: relative;
+            height: 280px;
+            background: radial-gradient(circle, #1f4068 0%, #1a1a2e 100%);
+            border-radius: 30px;
+            margin: 15px 0;
+            overflow: hidden;
+            border: 3px solid #0f172a;
+        }
+
+        /* Dots */
+        .dots { display: flex; justify-content: center; gap: 15px; margin-bottom: 10px; }
+        .dot { width: 20px; height: 20px; border-radius: 50%; background: #0f3460; border: 3px solid #1a1a2e; }
+        .dot.active { transform: scale(1.3); border-color: white; }
+        #dot3.active { background: var(--primary); box-shadow: 0 0 20px var(--primary); }
+
+        /* Hand Styles */
+        .hand-wrapper {
+            position: absolute;
+            bottom: -20px;
+            width: 100px;
+            height: 160px;
+            transition: transform 0.08s cubic-bezier(0.17, 0.67, 0.83, 0.67);
+        }
+        #leftWrapper { left: 10%; transform: rotate(15deg); }
+        #rightWrapper { right: 10%; transform: rotate(-15deg); }
+
+        .hand {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background: var(--skin);
+            border-radius: 35px 35px 15px 15px;
+            border: 4px solid var(--line);
+        }
+        .finger-line { position: absolute; top: 15px; width: 3px; height: 35px; background: var(--skin-dark); border-radius: 2px; }
+        .thumb { position: absolute; width: 35px; height: 55px; background: var(--skin); border: 4px solid var(--line); border-radius: 18px; top: 55px; }
+        #leftHand .thumb { right: -22px; transform: rotate(35deg); border-left: none; }
+        #rightHand .thumb { left: -22px; transform: rotate(-35deg); border-right: none; }
+
+        /* Actions */
+        .bounce { transform: translateY(-30px) rotate(20deg) scale(1.05) !important; }
+        .tos-L { transform: translateX(80px) translateY(-25px) rotate(-10deg) scale(1.1) !important; z-index: 10; }
+        .tos-R { transform: translateX(-80px) translateY(-25px) rotate(10deg) scale(1.1) !important; z-index: 10; }
+
+        #feedback { font-size: 2.5rem; font-weight: 900; height: 60px; margin-bottom: 5px; }
+
+        /* Pause Overlay */
+        #pause-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(11, 15, 26, 0.9);
+            z-index: 100;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        button {
+            padding: 15px 40px;
+            background: var(--primary);
+            border: none;
+            border-radius: 20px;
+            font-weight: 900;
+            font-size: 1.1rem;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #c7a93a;
+            margin: 10px;
+        }
+        .btn-outline { background: transparent; color: white; border: 2px solid white; box-shadow: none; }
+
+        .hit-flash { animation: flashScreen 0.1s ease-out; }
+        @keyframes flashScreen { 0% { background: white; } 100% { background: var(--bg); } }
+        
+        @media (max-width: 400px) {
+            #feedback { font-size: 2rem; }
+            #stage { height: 240px; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="pause-overlay">
+    <h1 style="color: var(--primary)">PAUSED</h1>
+    <button onclick="togglePause()">RESUME</button>
+    <button class="btn-outline" onclick="location.reload()">QUIT</button>
+</div>
+
+<div id="menu" class="screen active">
+    <h1 style="color:var(--primary); font-size: 3rem; margin: 10px;">HIT-5!</h1>
+    <div style="background: #16213e; padding: 25px; border-radius: 30px; border: 3px solid #0f3460; width: 90%;">
+        <p>Pilih Lagu & Set BPM</p>
+        <input type="file" id="audioFile" accept="audio/*" style="width: 100%;"><br><br>
+        BPM: <input type="number" id="bpmInput" value="120" style="width: 60px; padding: 10px; border-radius: 10px;">
+        <br><br>
+        <button onclick="startGame()" style="width: 100%;">MULAI</button>
+    </div>
+</div>
+
+<div id="game" class="screen">
+    <div id="game-container">
+        <div id="feedback">READY?</div>
+        <div id="combo-meter" style="height: 20px; color: var(--primary);"></div>
+        <div class="dots">
+            <div class="dot" id="dot0"></div>
+            <div class="dot" id="dot1"></div>
+            <div class="dot" id="dot2"></div>
+            <div class="dot" id="dot3"></div>
+        </div>
+        <div id="stage">
+            <div id="leftWrapper" class="hand-wrapper"><div class="hand"><div class="thumb"></div></div></div>
+            <div id="rightWrapper" class="hand-wrapper"><div class="hand"><div class="thumb"></div></div></div>
+        </div>
+        <p style="color: #4e6e8e; font-size: 0.8rem;">Tap Layar atau Tekan J / Space</p>
+    </div>
+</div>
+
+<div id="result" class="screen">
+    <h1 style="color:var(--primary)">HASIL</h1>
+    <div id="scoreStats" style="font-size: 1.5rem; line-height: 2;"></div><br>
+    <button onclick="location.reload()">MAIN LAGI</button>
+</div>
+
+<audio id="music" preload="auto"></audio>
+
+<script>
+let bpm, beatSec, currentBeat = -1;
+let stats = { perfect: 0, good: 0, miss: 0, combo: 0 };
+let hasHit = false;
+let STATE = "menu";
+let audioCtx;
+
+const music = document.getElementById("music");
+const lWrap = document.getElementById("leftWrapper");
+const rWrap = document.getElementById("rightWrapper");
+const feedback = document.getElementById("feedback");
+const comboMeter = document.getElementById("combo-meter");
+
+function initAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function startGame() {
+    const file = document.getElementById("audioFile").files[0];
+    if(!file) return alert("Pilih lagunya dulu!");
+    
+    initAudio();
+    bpm = parseInt(document.getElementById("bpmInput").value);
+    beatSec = 60 / bpm;
+    
+    music.src = URL.createObjectURL(file);
+    music.play();
+    
+    document.getElementById("menu").classList.remove("active");
+    document.getElementById("game").classList.add("active");
+    
+    STATE = "playing";
+    gameLoop();
+}
+
+function gameLoop() {
+    if(STATE !== "playing") return;
+
+    const currentTime = music.currentTime;
+    const beatCount = Math.floor(currentTime / beatSec);
+    const measure = beatCount % 4; 
+
+    if(beatCount !== currentBeat) {
+        if(currentBeat !== -1 && (currentBeat % 4) === 3 && !hasHit) {
+            triggerFeedback("MISS", "#ff4757");
+            stats.miss++; stats.combo = 0; comboMeter.innerText = "";
+        }
+        currentBeat = beatCount;
+        hasHit = false;
+
+        document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === measure));
+        
+        if(measure < 3) {
+            lWrap.classList.add("bounce");
+            setTimeout(() => lWrap.classList.remove("bounce"), 80);
+        } else {
+            lWrap.classList.add("tos-L");
+            setTimeout(() => lWrap.classList.remove("tos-L"), 200);
+        }
+    }
+
+    if(!music.ended) requestAnimationFrame(gameLoop);
+    else showResult();
+}
+
+function handleHit() {
+    if(STATE !== "playing") return;
+    initAudio(); // Re-sync audio context for mobile
+
+    rWrap.classList.add("tos-R");
+    setTimeout(() => rWrap.classList.remove("tos-R"), 150);
+
+    const measure = currentBeat % 4;
+    const progress = (music.currentTime / beatSec) % 1;
+
+    if(measure === 3 && !hasHit) {
+        hasHit = true;
+        if(progress < 0.15 || progress > 0.85) {
+            triggerFeedback("PERFECT!", "#00ff88");
+            stats.perfect++; stats.combo++;
+            playClap(700);
+            document.body.classList.add("hit-flash");
+            setTimeout(() => document.body.classList.remove("hit-flash"), 100);
+        } else {
+            triggerFeedback("GOOD", "#00d1ff");
+            stats.good++; stats.combo++;
+            playClap(400);
+        }
+        comboMeter.innerText = stats.combo > 1 ? `COMBO x${stats.combo}` : "";
+    } else if (!hasHit) {
+        triggerFeedback("EARLY!", "#ff4757");
+        stats.miss++; stats.combo = 0; comboMeter.innerText = "";
+        hasHit = true;
+    }
+}
+
+function togglePause() {
+    if(STATE === "playing") {
+        STATE = "paused";
+        music.pause();
+        document.getElementById("pause-overlay").style.display = "flex";
+    } else if(STATE === "paused") {
+        STATE = "playing";
+        music.play();
+        document.getElementById("pause-overlay").style.display = "none";
+        gameLoop();
+    }
+}
+
+function triggerFeedback(txt, col) {
+    feedback.innerText = txt;
+    feedback.style.color = col;
+}
+
+function playClap(f) {
+    if (!audioCtx) return;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(f, audioCtx.currentTime);
+    g.gain.setValueAtTime(0.2, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + 0.1);
+}
+
+// Event Listeners (Keyboard & Mobile)
+document.addEventListener("keydown", e => {
+    if(e.code === "KeyJ" || e.code === "Space") { e.preventDefault(); handleHit(); }
+    if(e.code === "Enter") togglePause();
+});
+
+// Mobile Tap (Di seluruh stage)
+document.getElementById("stage").addEventListener("touchstart", e => {
+    e.preventDefault();
+    handleHit();
+}, {passive: false});
+
+function showResult() {
+    STATE = "result";
+    document.getElementById("game").classList.remove("active");
+    document.getElementById("result").classList.add("active");
+    document.getElementById("scoreStats").innerHTML = 
+        `<span style="color:var(--perfect)">PERFECT: ${stats.perfect}</span><br>` +
+        `<span style="color:var(--good)">GOOD: ${stats.good}</span><br>` +
+        `<span style="color:var(--miss)">MISS: ${stats.miss}</span>`;
+}
+</script>
+</body>
+</html>
